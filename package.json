@@ -1,0 +1,49 @@
+{
+  "name": "nexa-ai-cli",
+  "version": "2.1.0",
+  "description": "Official NEXA AI TUI Terminal Coding Agent & Multi-Tool Auto-Configurator (OpenCode-style TUI, MCP client, vision attachments, lazy tool loading, live cost tracking)",
+  "type": "module",
+  "bin": {
+    "nexa": "bin/nexa.mjs",
+    "nexa-code": "bin/nexa.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "skills/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "nexa",
+    "nexa-ai",
+    "ai",
+    "coding-agent",
+    "tui",
+    "cli",
+    "mcp",
+    "indonesia",
+    "opencode",
+    "claude-code",
+    "codex",
+    "continue",
+    "aider",
+    "zed",
+    "goose",
+    "cursor",
+    "windsurf",
+    "cline"
+  ],
+  "author": "fazarth <https://nexagate.dev>",
+  "homepage": "https://nexagate.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fazarth/nexa-ai-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fazarth/nexa-ai-cli/issues"
+  },
+  "license": "MIT"
+}
