@@ -36,6 +36,7 @@ import {
   saveConfig,
 } from '../src/config.mjs';
 import {
+  CLI_VERSION,
   apiGet,
   checkTopupOrderStatus,
   createTopupOrder,
@@ -51,7 +52,7 @@ import { discoverMcpServers } from '../src/mcp.mjs';
 import { runHeadlessPrompt } from '../src/agent.mjs';
 import { launchCodeTui } from '../src/tui.mjs';
 
-const PKG_VERSION = '2.1.0';
+const PKG_VERSION = CLI_VERSION;
 
 function openBrowser(url) {
   const plat = process.platform;
@@ -535,39 +536,62 @@ async function cmdCode(args) {
 
 // ─────────────────────────────────────────────────────────────────── Router ──
 
-function printHelp() {
-  console.log(`\n${C.blueBright}${C.bold}NEXA CLI v${PKG_VERSION} (nexa-ai-cli)${C.reset} · OpenCode-style Terminal Coding Agent`);
-  console.log(`\n${C.bold}Penggunaan:${C.reset}`);
-  console.log(`  nexa [model]                        Langsung buka TUI coding agent (contoh: \`nexa\` atau \`nexa gemini-3.8-flash-high\`)`);
-  console.log(`  nexa code [model]                   Alias eksplisit untuk membuka TUI coding agent`);
-  console.log(`  nexa -p "tugas" [-i gambar.png]     Jalankan agent 1x tanpa TUI (mendukung lampiran gambar/file)`);
-  console.log(`  nexa --continue                     Lanjutkan sesi terakhir di folder workspace ini`);
-  console.log(`  nexa login [--key sk-nxw-syn-...]   Hubungkan akun NEXA via browser atau API Key`);
-  console.log(`  nexa setup [--only <tools>] [--list] [--model <id>]`);
-  console.log(`                                      Auto-konfigurasi OpenCode, Claude Code, Codex, Continue, Aider, Zed, Goose`);
-  console.log(`  nexa models [query] [--free|--all]  Cari & lihat daftar model live + tarif IDR/1M`);
-  console.log(`  nexa mcp                            Lihat daftar MCP server yang terdeteksi`);
-  console.log(`  nexa skills                         Lihat daftar skills (antislop, ponytail, debugging, dll)`);
-  console.log(`  nexa sessions [--all]               Lihat, rename, atau hapus riwayat sesi project`);
-  console.log(`  nexa balance                        Cek sisa saldo Rupiah & status masa aktif`);
-  console.log(`  nexa topup [nominal] [--yes]        Buat invoice & scan QRIS langsung di terminal`);
-  console.log(`  nexa usage [--days 7]               Ringkasan pemakaian token & pengeluaran Rupiah\n`);
-  console.log(`${C.bold}Opsi Coding Agent:${C.reset}`);
-  console.log(`  -m, --model <id>     Pilih model aktif (atau langsung \`nexa <id>\`)`);
-  console.log(`  -b, --budget <rp>    Batasi anggaran sesi dalam Rupiah`);
-  console.log(`  --mode <mode>        Mode awal: build (default), auto, atau plan (read-only)`);
-  console.log(`  --cwd, --dir <path>  Buka workspace di folder project tertentu`);
-  console.log(`  -c, --continue       Lanjutkan sesi terakhir di workspace ini`);
-  console.log(`  --session <id>       Lanjutkan sesi spesifik berdasarkan ID`);
-  console.log(`  -i, --attach <path>  Lampirkan gambar atau file pada mode -p`);
-  console.log(`  -p, --prompt <text>  Mode headless one-shot\n`);
+function cmdUpdate() {
+  return new Promise((resolve, reject) => {
+    console.log(`Updating nexa-ai-cli to latest (current: v${PKG_VERSION})...`);
+    const child = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install', '-g', 'nexa-ai-cli@latest'], {
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`npm install exited with code ${code}`));
+    });
+  });
 }
+
+function printHelp() {
+  console.log(`\n${C.blueBright}${C.bold}NEXA CLI v${PKG_VERSION} (nexa-ai-cli)${C.reset} · Terminal Coding Agent (nexagate.dev)`);
+  console.log(`\n${C.bold}Usage:${C.reset}`);
+  console.log(`  nexa [model]                        Launch interactive TUI coding agent`);
+  console.log(`  nexa code [model]                   Explicit alias to launch TUI`);
+  console.log(`  nexa -p "task" [-i image.png]       Run one-shot headless prompt`);
+  console.log(`  nexa --continue                     Resume last session in this workspace`);
+  console.log(`  nexa login [--key sk-nxw-syn-...]   Sign in via browser or save API key`);
+  console.log(`  nexa setup [--only <tools>] [--list] [--model <id>]`);
+  console.log(`                                      Auto-configure OpenCode, Claude Code, Codex, Continue, Aider, Zed, Goose`);
+  console.log(`  nexa models [query] [--free|--all]  List & search live models with rates`);
+  console.log(`  nexa mcp                            List detected MCP servers`);
+  console.log(`  nexa skills                         List installed skills`);
+  console.log(`  nexa sessions [--all]               List, rename, or delete sessions`);
+  console.log(`  nexa balance                        Check live account balance`);
+  console.log(`  nexa topup [amount] [--yes]         Create top-up QRIS invoice in terminal (USDT on nexagate.dev)`);
+  console.log(`  nexa usage [--days 7]               Show token & spend summary`);
+  console.log(`  nexa update                         Update nexa-ai-cli to latest from npm`);
+  console.log(`  nexa --version, -v                  Print CLI version`);
+  console.log(`  nexa --help, -h                     Show this help message\n`);
+  console.log(`${C.bold}Agent Options:${C.reset}`);
+  console.log(`  -m, --model <id>     Set active model`);
+  console.log(`  -b, --budget <rp>    Set session spending cap in IDR`);
+  console.log(`  --mode <mode>        Initial mode: build (default), auto, or plan (read-only)`);
+  console.log(`  --cwd, --dir <path>  Open workspace at target directory`);
+  console.log(`  -c, --continue       Resume last session in workspace`);
+  console.log(`  --session <id>       Resume specific session by ID`);
+  console.log(`  -i, --attach <path>  Attach image or file in -p mode`);
+  console.log(`  -p, --prompt <text>  Headless one-shot prompt\n`);
+}
+
+const CODE_FLAGS = new Set([
+  '-m', '--model', '-b', '--budget', '--mode', '--cwd', '--dir',
+  '-c', '--continue', '--session', '-i', '--attach', '-p', '--prompt',
+]);
 
 async function main() {
   const argv = process.argv.slice(2);
   const [cmd = '', ...rest] = argv;
   try {
-    if (cmd === '--version' || cmd === '-v') {
+    if (cmd === '--version' || cmd === '-v' || cmd === '--v' || cmd === '-version' || cmd === 'version') {
       console.log(PKG_VERSION);
       return;
     }
@@ -588,8 +612,14 @@ async function main() {
     else if (cmd === 'mcp') await cmdMcp();
     else if (cmd === 'skills') await cmdSkills();
     else if (cmd === 'sessions') await cmdSessions(rest);
+    else if (cmd === 'update' || cmd === 'upgrade') await cmdUpdate();
     else if (cmd === 'code' || cmd === 'agent') await cmdCode(rest);
-    else if (cmd === 'help' || cmd === '--help' || cmd === '-h') printHelp();
+    else if (cmd === 'help' || cmd === '--help' || cmd === '-h' || cmd === '-help' || cmd === '--h') printHelp();
+    else if (cmd.startsWith('-') && !CODE_FLAGS.has(cmd)) {
+      console.error(`${C.red}Unknown flag:${C.reset} ${cmd}`);
+      printHelp();
+      process.exit(1);
+    }
     else {
       // Allow `nexa gemini-3.8-flash-high`, `nexa -p "..."`, `nexa -c`, etc. directly without `code`!
       await cmdCode(argv);
