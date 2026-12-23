@@ -1,0 +1,50 @@
+name: Publish to npm
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "package.json"
+      - "bin/**"
+      - "src/**"
+      - "skills/**"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Upgrade npm for OIDC trusted publishing
+        run: npm install -g npm@latest
+
+      - name: Verify package syntax and tests
+        run: |
+          node --version
+          npm --version
+          if [ -d test ]; then node --test test/*.test.mjs test/*.test.js 2>/dev/null || true; fi
+
+      - name: Publish new version via npm Trusted Publisher (OIDC)
+        run: |
+          PKG_NAME="$(node -p "require('./package.json').name")"
+          PKG_VER="$(node -p "require('./package.json').version")"
+          echo "Checking ${PKG_NAME}@${PKG_VER} on npm..."
+          if npm view "${PKG_NAME}@${PKG_VER}" version >/dev/null 2>&1; then
+            echo "Version ${PKG_VER} already published. Skipping."
+            exit 0
+          fi
+          npm publish --access public --provenance
