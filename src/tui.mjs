@@ -942,90 +942,126 @@ export async function launchCodeTui({
     const catalogLoaded = catalogModels.length > 0;
     const rateLabel = modelInfo
       ? (modelInfo.isFree ? `${C.green}free${C.reset}` : `${fmtRp(modelInfo.inIdr)} / ${fmtRp(modelInfo.outIdr)}`)
-      : (catalogLoaded ? `${C.yellow}unlisted model (Ctrl+K)${C.reset}` : `${C.subtle}loading...${C.reset}`);
+      : (catalogLoaded ? `${C.yellow}unlisted · Ctrl+K${C.reset}` : `${C.subtle}loading...${C.reset}`);
     const ctxLabel = modelInfo ? formatCtx(modelInfo.contextWindow) : '128k';
     const balLabel = balanceInfo
       ? `${C.green}${C.bold}${fmtRp(balanceInfo.balance_idr)}${C.reset}`
       : (balanceFailed ? `${C.yellow}offline${C.reset}` : `${C.subtle}loading...${C.reset}`);
     const gitLabel = wsContext.git
-      ? `${wsContext.git.branch}${wsContext.git.dirtyCount ? ` (${wsContext.git.dirtyCount} dirty)` : ''}`
+      ? `${wsContext.git.branch}${wsContext.git.dirtyCount ? ` (${wsContext.git.dirtyCount}*)` : ''}`
       : null;
     const mb = modeBadge(mode);
+
     const mcpList = mcpManager.getStatusList();
     const mcpConnected = mcpList.filter((m) => m.status === 'connected');
     const mcpToolsCount = mcpConnected.reduce((a, b) => a + b.toolCount, 0);
-    const mcpLabel = mcpList.length
-      ? `${C.green}${mcpConnected.length}/${mcpList.length}${C.reset} ${C.subtle}(${mcpToolsCount} tools)${C.reset}`
-      : `${C.subtle}none${C.reset}`;
-    const skillsLabel = pinnedSkills.length
-      ? `${C.fg}${pinnedSkills.length} pinned${C.reset} ${C.subtle}(${skills.length} total)${C.reset}`
-      : `${C.subtle}${skills.length} available${C.reset}`;
 
-    const useWide = width >= 88;
-    const contentW = Math.min(96, Math.max(52, width - 6));
+    const contentW = Math.min(92, Math.max(54, width - 6));
+    const padLeft = ' '.repeat(Math.max(2, Math.floor((width - contentW) / 2)));
+    const push = (s = '') => lines.push(s ? `${padLeft}${s}` : '');
+    const rule = () => push(`${C.border}${'─'.repeat(contentW)}${C.reset}`);
+    const useWide = contentW >= 74;
 
-    // Clean typographic header (compact ASCII accent + version + domain)
-    const banner = [
-      `  ${C.blueBright}${C.bold}█▄ █ █▀▀ ▀▄▀ ▄▀█${C.reset}   ${C.bold}${C.white}CODE${C.reset} ${C.subtle}v${CLI_VERSION}${C.reset}`,
-      `  ${C.blue}${C.bold}█ ▀█ ██▄ █ █ █▀█${C.reset}   ${C.subtle}nexagate.dev · ${mb.color}${mb.label}${C.reset} ${C.subtle}· compact ${autoCompact ? 'on' : 'off'}${C.reset}`,
+    // 1. Minimal OpenCode / AGY-style header
+    const hLeft = `${C.blueBright}${C.bold}◆${C.reset} ${C.white}${C.bold}NEXA${C.reset} ${C.muted}Code${C.reset}  ${C.subtle}v${CLI_VERSION}${C.reset}`;
+    const hRight = `${C.subtle}nexagate.dev · ${C.reset}${C.cyan}${currentModel}${C.reset}`;
+    const hGap = Math.max(2, contentW - strWidth(hLeft) - strWidth(hRight));
+    push('');
+    push(`${hLeft}${' '.repeat(hGap)}${hRight}`);
+    rule();
+
+    // 2. Session & Environment (2 balanced columns on wide terminals)
+    push('');
+    const colGap = 4;
+    const leftW = useWide ? Math.floor((contentW - colGap) * 0.56) : contentW;
+    const rightW = useWide ? contentW - colGap - leftW : contentW;
+    const kv = (label, value, maxW) => {
+      const lbl = `${C.subtle}${label.padEnd(11)}${C.reset}`;
+      return `${lbl}${sliceAnsi(value, Math.max(12, maxW - 11))}`;
+    };
+
+    const leftMeta = [
+      kv('Directory', `${C.fg}${cwd}${C.reset}`, leftW),
+      ...(gitLabel ? [kv('Branch', `${C.fg}${gitLabel}${C.reset}`, leftW)] : []),
+      kv('Model', `${C.cyan}${C.bold}${currentModel}${C.reset} ${C.subtle}· ${ctxLabel}${C.reset}`, leftW),
+      kv('Rate / 1M', rateLabel, leftW),
     ];
-    lines.push('');
-    for (const b of banner) lines.push(b);
-    lines.push(`  ${C.border}${'─'.repeat(contentW)}${C.reset}`);
-    lines.push('');
-
-    // Left column: environment & session summary
-    const leftW = useWide ? Math.floor(contentW * 0.58) : contentW;
-    const valW = Math.max(16, leftW - 13);
-    const leftRows = [];
-    const lrow = (k, v) => leftRows.push(`${C.subtle}${k.padEnd(11)}${C.reset}${sliceAnsi(v, valW)}`);
-    lrow('Workspace', `${C.fg}${cwd}${C.reset}`);
-    if (gitLabel) lrow('Branch', `${C.fg}${gitLabel}${C.reset}`);
-    lrow('Model', `${C.cyan}${C.bold}${currentModel}${C.reset} ${C.subtle}· ${ctxLabel}${C.reset}`);
-    lrow('Rate / 1M', rateLabel);
-    lrow('MCP', mcpLabel);
-    lrow('Skills', skillsLabel);
-    lrow('Balance', balLabel);
-    if (sessionBudgetIdr) lrow('Budget', `${C.yellow}${fmtRp(sessionBudgetIdr)}${C.reset}`);
-
-    // Right column: quiet, scannable command index (no duplicate footer noise)
-    const rightRows = [
-      `${C.muted}Shortcuts${C.reset}`,
-      `${C.fg}Ctrl+K${C.reset}    ${C.subtle}models (${catalogModels.length || '…'})${C.reset}`,
-      `${C.fg}Ctrl+O${C.reset}    ${C.subtle}switch project${C.reset}`,
-      `${C.fg}Ctrl+P${C.reset}    ${C.subtle}attach @file${C.reset}`,
-      `${C.fg}Alt+V${C.reset}     ${C.subtle}paste image${C.reset}`,
-      `${C.fg}/topup${C.reset}    ${C.subtle}QRIS / USDT${C.reset}`,
-      `${C.fg}/sessions${C.reset} ${C.subtle}history${C.reset}`,
-      `${C.fg}/mcp${C.reset}      ${C.subtle}servers & tools${C.reset}`,
+    const rightMeta = [
+      kv('Mode', `${mb.color}${C.bold}${mb.label}${C.reset} ${C.subtle}· compact ${autoCompact ? 'on' : 'off'}${C.reset}`, rightW),
+      kv('Balance', balLabel, rightW),
+      ...(sessionBudgetIdr ? [kv('Budget', `${C.yellow}${fmtRp(sessionBudgetIdr)}${C.reset}`, rightW)] : []),
+      kv('Catalog', catalogLoaded ? `${C.fg}${catalogModels.length} models${C.reset}` : `${C.subtle}loading...${C.reset}`, rightW),
     ];
 
     if (useWide) {
-      const totalRows = Math.max(leftRows.length, rightRows.length);
-      for (let i = 0; i < totalRows; i++) {
-        const l = padAnsi(leftRows[i] || '', leftW);
-        const r = rightRows[i] || '';
-        lines.push(`  ${l}  ${C.border}│${C.reset}  ${r}`);
+      const rows = Math.max(leftMeta.length, rightMeta.length);
+      for (let i = 0; i < rows; i++) {
+        push(`${padAnsi(leftMeta[i] || '', leftW)}${' '.repeat(colGap)}${rightMeta[i] || ''}`);
       }
     } else {
-      for (const l of leftRows) lines.push(`  ${l}`);
-      lines.push('');
-      lines.push(`  ${C.cyan}Ctrl+K${C.reset} ${C.subtle}models  ·  ${C.cyan}Ctrl+O${C.reset} project  ·  ${C.cyan}Ctrl+P${C.reset} file  ·  ${C.cyan}/topup${C.reset} QRIS / USDT${C.reset}`);
+      for (const l of leftMeta) push(l);
+      for (const r of rightMeta) push(r);
     }
 
-    const recent = listWorkspaceSessions(cwd, 4);
-    if (recent.length > 0 && height > 18) {
-      lines.push('');
-      lines.push(`  ${C.border}${'─'.repeat(contentW)}${C.reset}`);
-      lines.push(`  ${C.muted}Recent sessions${C.reset}`);
+    // 3. Real Capabilities: Built-in Tools, MCP Servers, Skills
+    push('');
+    rule();
+    push(
+      kv(
+        'Tools',
+        `${C.fg}10 built-in${C.reset} ${C.subtle}(read, write, edit, list, find, grep, shell, todo, skill, fetch)${C.reset}`,
+        contentW,
+      ),
+    );
+    if (mcpList.length > 0) {
+      const mcpSummary = `${C.green}${mcpConnected.length}/${mcpList.length} connected${C.reset} ${C.subtle}(${mcpToolsCount} tools)${C.reset}`;
+      const chips = mcpList.slice(0, 5).map((m) => {
+        const dot = m.status === 'connected' ? `${C.green}●${C.reset}` : `${C.subtle}○${C.reset}`;
+        return `${dot} ${m.status === 'connected' ? C.fg : C.subtle}${m.name}${C.reset}`;
+      }).join('  ');
+      const more = mcpList.length > 5 ? `  ${C.subtle}+${mcpList.length - 5}${C.reset}` : '';
+      push(kv('MCP', `${mcpSummary}  ${C.border}│${C.reset}  ${chips}${more}`, contentW));
+    } else {
+      push(kv('MCP', `${C.subtle}0 servers configured (/mcp)${C.reset}`, contentW));
+    }
+    const skillText = pinnedSkills.length
+      ? `${C.fg}${pinnedSkills.length} pinned${C.reset} ${C.subtle}(${pinnedSkills.slice(0, 4).join(', ')}) · ${skills.length} available${C.reset}`
+      : `${C.subtle}${skills.length} available (/skills)${C.reset}`;
+    push(kv('Skills', skillText, contentW));
+
+    // 4. Clean 2-column command index (quiet, zero clutter)
+    push('');
+    rule();
+    if (useWide) {
+      const c1 = Math.floor(contentW / 2);
+      const pairs = [
+        [`${C.cyan}Ctrl+K${C.reset}   ${C.subtle}switch model${C.reset}`, `${C.cyan}/mcp${C.reset}      ${C.subtle}manage MCP servers${C.reset}`],
+        [`${C.cyan}Ctrl+O${C.reset}   ${C.subtle}switch project${C.reset}`, `${C.cyan}/skills${C.reset}   ${C.subtle}browse & pin skills${C.reset}`],
+        [`${C.cyan}Ctrl+P${C.reset}   ${C.subtle}attach @file${C.reset}`, `${C.cyan}/topup${C.reset}    ${C.subtle}QRIS / USDT balance${C.reset}`],
+        [`${C.cyan}Alt+V${C.reset}    ${C.subtle}paste image${C.reset}`, `${C.cyan}/sessions${C.reset} ${C.subtle}resume or manage${C.reset}`],
+      ];
+      for (const [a, b] of pairs) {
+        push(`${padAnsi(a, c1)}${b}`);
+      }
+    } else {
+      push(`${C.cyan}Ctrl+K${C.reset} ${C.subtle}model · ${C.cyan}Ctrl+O${C.reset} project · ${C.cyan}Ctrl+P${C.reset} @file · ${C.cyan}/topup${C.reset} QRIS/USDT${C.reset}`);
+    }
+
+    // 5. Recent sessions
+    const recent = listWorkspaceSessions(cwd, 3);
+    if (recent.length > 0 && height > 20) {
+      push('');
+      rule();
+      push(`${C.muted}Recent sessions${C.reset}`);
       for (const s of recent) {
-        const title = sliceAnsi(s.title, Math.max(20, contentW - 34));
         const meta = `${s.model} · ${fmtRp(s.spendIdr)}`;
+        const title = sliceAnsi(s.title, Math.max(18, contentW - strWidth(meta) - 6));
         const gap = Math.max(2, contentW - strWidth(title) - strWidth(meta) - 2);
-        lines.push(`  ${C.subtle}›${C.reset} ${C.fg}${title}${C.reset}${' '.repeat(gap)}${C.subtle}${meta}${C.reset}`);
+        push(`${C.subtle}›${C.reset} ${C.fg}${title}${C.reset}${' '.repeat(gap)}${C.subtle}${meta}${C.reset}`);
       }
     }
 
+    push('');
     return lines;
   }
 
