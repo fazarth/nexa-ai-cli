@@ -938,59 +938,91 @@ export async function launchCodeTui({
 
   function buildWelcomeLines(width, height) {
     const lines = [];
-    const boxW = Math.min(76, Math.max(46, width - 6));
-    const inner = boxW - 4;
     const modelInfo = priceMap.get(currentModel);
+    const catalogLoaded = catalogModels.length > 0;
     const rateLabel = modelInfo
-      ? (modelInfo.isFree ? `${C.green}Free${C.reset}` : `${fmtRp(modelInfo.inIdr)} / ${fmtRp(modelInfo.outIdr)} per 1M`)
-      : `${C.subtle}loading rates...${C.reset}`;
+      ? (modelInfo.isFree ? `${C.green}free${C.reset}` : `${fmtRp(modelInfo.inIdr)} / ${fmtRp(modelInfo.outIdr)}`)
+      : (catalogLoaded ? `${C.yellow}unlisted model (Ctrl+K)${C.reset}` : `${C.subtle}loading...${C.reset}`);
     const ctxLabel = modelInfo ? formatCtx(modelInfo.contextWindow) : '128k';
     const balLabel = balanceInfo
-      ? `${C.green}${fmtRp(balanceInfo.balance_idr)}${C.reset}`
+      ? `${C.green}${C.bold}${fmtRp(balanceInfo.balance_idr)}${C.reset}`
       : (balanceFailed ? `${C.yellow}offline${C.reset}` : `${C.subtle}loading...${C.reset}`);
     const gitLabel = wsContext.git
-      ? `${wsContext.git.branch}${wsContext.git.dirtyCount ? ` (${wsContext.git.dirtyCount} changed)` : ''}`
+      ? `${wsContext.git.branch}${wsContext.git.dirtyCount ? ` (${wsContext.git.dirtyCount} dirty)` : ''}`
       : null;
     const mb = modeBadge(mode);
-
-    lines.push('');
-    lines.push(`  ${C.blueBright}${C.bold}◆ NEXA Code${C.reset} ${C.subtle}v${CLI_VERSION} · nexagate.dev${C.reset}`);
-    lines.push('');
-
-    lines.push(`  ${C.border}╭${'─'.repeat(boxW - 2)}╮${C.reset}`);
-    const row = (k, v) => {
-      const content = `${C.subtle}${k.padEnd(11)}${C.reset}${v}`;
-      lines.push(`  ${C.border}│${C.reset} ${padAnsi(content, inner)} ${C.border}│${C.reset}`);
-    };
     const mcpList = mcpManager.getStatusList();
     const mcpConnected = mcpList.filter((m) => m.status === 'connected');
     const mcpToolsCount = mcpConnected.reduce((a, b) => a + b.toolCount, 0);
     const mcpLabel = mcpList.length
-      ? `${C.green}${mcpConnected.length}/${mcpList.length} on${C.reset} ${C.subtle}(${mcpToolsCount} tools)${C.reset}`
-      : `${C.subtle}0 servers${C.reset}`;
+      ? `${C.green}${mcpConnected.length}/${mcpList.length}${C.reset} ${C.subtle}(${mcpToolsCount} tools)${C.reset}`
+      : `${C.subtle}none${C.reset}`;
     const skillsLabel = pinnedSkills.length
-      ? `${C.cyan}${pinnedSkills.length}${C.reset} ${C.subtle}(${pinnedSkills.join(', ')}) · ${skills.length} total${C.reset}`
-      : `${C.subtle}0 pinned · ${skills.length} available${C.reset}`;
+      ? `${C.fg}${pinnedSkills.length} pinned${C.reset} ${C.subtle}(${skills.length} total)${C.reset}`
+      : `${C.subtle}${skills.length} available${C.reset}`;
 
-    row('Workspace', `${C.fg}${sliceAnsi(cwd, inner - 12)}${C.reset}`);
-    if (gitLabel) row('Git', `${C.cyan}${gitLabel}${C.reset}`);
-    row('Model', `${C.cyan}${C.bold}${currentModel}${C.reset} ${C.subtle}· ${ctxLabel} · ${rateLabel}${C.reset}`);
-    row('Mode', `${mb.color}${C.bold}${mb.label}${C.reset} ${C.subtle}· Auto-compact ${autoCompact ? 'ON' : 'OFF'}${C.reset}`);
-    row('Tools', `${C.subtle}MCP${C.reset} ${mcpLabel} ${C.subtle}· Skills${C.reset} ${skillsLabel}`);
-    row('Balance', balLabel);
-    if (sessionBudgetIdr) row('Budget', `${C.yellow}${fmtRp(sessionBudgetIdr)}${C.reset}`);
-    lines.push(`  ${C.border}╰${'─'.repeat(boxW - 2)}╯${C.reset}`);
+    const useWide = width >= 88;
+    const contentW = Math.min(96, Math.max(52, width - 6));
+
+    // Clean typographic header (compact ASCII accent + version + domain)
+    const banner = [
+      `  ${C.blueBright}${C.bold}█▄ █ █▀▀ ▀▄▀ ▄▀█${C.reset}   ${C.bold}${C.white}CODE${C.reset} ${C.subtle}v${CLI_VERSION}${C.reset}`,
+      `  ${C.blue}${C.bold}█ ▀█ ██▄ █ █ █▀█${C.reset}   ${C.subtle}nexagate.dev · ${mb.color}${mb.label}${C.reset} ${C.subtle}· compact ${autoCompact ? 'on' : 'off'}${C.reset}`,
+    ];
+    lines.push('');
+    for (const b of banner) lines.push(b);
+    lines.push(`  ${C.border}${'─'.repeat(contentW)}${C.reset}`);
     lines.push('');
 
-    lines.push(`  ${C.cyan}Ctrl+K${C.reset} ${C.subtle}model (${catalogModels.length || '...'})  ·  ${C.cyan}Ctrl+O${C.reset} ${C.subtle}project  ·  ${C.cyan}Ctrl+P${C.reset} ${C.subtle}file  ·  ${C.cyan}Alt+V${C.reset} ${C.subtle}image${C.reset}`);
-    lines.push(`  ${C.cyan}/sessions${C.reset} ${C.subtle}history  ·  ${C.cyan}/mcp${C.reset} ${C.subtle}servers  ·  ${C.cyan}/skills${C.reset} ${C.subtle}skills  ·  ${C.cyan}/topup${C.reset} ${C.subtle}QRIS / USDT${C.reset}`);
+    // Left column: environment & session summary
+    const leftW = useWide ? Math.floor(contentW * 0.58) : contentW;
+    const valW = Math.max(16, leftW - 13);
+    const leftRows = [];
+    const lrow = (k, v) => leftRows.push(`${C.subtle}${k.padEnd(11)}${C.reset}${sliceAnsi(v, valW)}`);
+    lrow('Workspace', `${C.fg}${cwd}${C.reset}`);
+    if (gitLabel) lrow('Branch', `${C.fg}${gitLabel}${C.reset}`);
+    lrow('Model', `${C.cyan}${C.bold}${currentModel}${C.reset} ${C.subtle}· ${ctxLabel}${C.reset}`);
+    lrow('Rate / 1M', rateLabel);
+    lrow('MCP', mcpLabel);
+    lrow('Skills', skillsLabel);
+    lrow('Balance', balLabel);
+    if (sessionBudgetIdr) lrow('Budget', `${C.yellow}${fmtRp(sessionBudgetIdr)}${C.reset}`);
 
-    const recent = listWorkspaceSessions(cwd, 3);
-    if (recent.length > 0 && height > 22) {
+    // Right column: quiet, scannable command index (no duplicate footer noise)
+    const rightRows = [
+      `${C.muted}Shortcuts${C.reset}`,
+      `${C.fg}Ctrl+K${C.reset}    ${C.subtle}models (${catalogModels.length || '…'})${C.reset}`,
+      `${C.fg}Ctrl+O${C.reset}    ${C.subtle}switch project${C.reset}`,
+      `${C.fg}Ctrl+P${C.reset}    ${C.subtle}attach @file${C.reset}`,
+      `${C.fg}Alt+V${C.reset}     ${C.subtle}paste image${C.reset}`,
+      `${C.fg}/topup${C.reset}    ${C.subtle}QRIS / USDT${C.reset}`,
+      `${C.fg}/sessions${C.reset} ${C.subtle}history${C.reset}`,
+      `${C.fg}/mcp${C.reset}      ${C.subtle}servers & tools${C.reset}`,
+    ];
+
+    if (useWide) {
+      const totalRows = Math.max(leftRows.length, rightRows.length);
+      for (let i = 0; i < totalRows; i++) {
+        const l = padAnsi(leftRows[i] || '', leftW);
+        const r = rightRows[i] || '';
+        lines.push(`  ${l}  ${C.border}│${C.reset}  ${r}`);
+      }
+    } else {
+      for (const l of leftRows) lines.push(`  ${l}`);
       lines.push('');
-      lines.push(`  ${C.subtle}Recent sessions:${C.reset}`);
+      lines.push(`  ${C.cyan}Ctrl+K${C.reset} ${C.subtle}models  ·  ${C.cyan}Ctrl+O${C.reset} project  ·  ${C.cyan}Ctrl+P${C.reset} file  ·  ${C.cyan}/topup${C.reset} QRIS / USDT${C.reset}`);
+    }
+
+    const recent = listWorkspaceSessions(cwd, 4);
+    if (recent.length > 0 && height > 18) {
+      lines.push('');
+      lines.push(`  ${C.border}${'─'.repeat(contentW)}${C.reset}`);
+      lines.push(`  ${C.muted}Recent sessions${C.reset}`);
       for (const s of recent) {
-        lines.push(`  ${C.subtle}•${C.reset} ${C.fg}${sliceAnsi(s.title, 44)}${C.reset} ${C.subtle}· ${s.model} · ${fmtRp(s.spendIdr)}${C.reset}`);
+        const title = sliceAnsi(s.title, Math.max(20, contentW - 34));
+        const meta = `${s.model} · ${fmtRp(s.spendIdr)}`;
+        const gap = Math.max(2, contentW - strWidth(title) - strWidth(meta) - 2);
+        lines.push(`  ${C.subtle}›${C.reset} ${C.fg}${title}${C.reset}${' '.repeat(gap)}${C.subtle}${meta}${C.reset}`);
       }
     }
 
