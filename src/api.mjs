@@ -1,4 +1,15 @@
+import { createRequire } from 'node:module';
 import { DEFAULT_API_BASE, DEFAULT_SITE_URL } from './config.mjs';
+
+const require = createRequire(import.meta.url);
+export const CLI_VERSION = (() => {
+  try {
+    return require('../package.json').version || '2.1.1';
+  } catch {
+    return '2.1.1';
+  }
+})();
+export const CLI_USER_AGENT = `nexa-ai-cli/${CLI_VERSION}`;
 
 async function readErrorMessage(res) {
   const text = await res.text().catch(() => '');
@@ -40,7 +51,7 @@ async function fetchWithRetry(url, init, retries = 2) {
 
 export async function apiGet(endpoint, apiKey) {
   const url = endpoint.startsWith('http') ? endpoint : `${DEFAULT_API_BASE}${endpoint}`;
-  const headers = { Accept: 'application/json' };
+  const headers = { Accept: 'application/json', 'User-Agent': CLI_USER_AGENT };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
   const res = await fetchWithRetry(url, { headers }, 2);
   if (!res.ok) {
@@ -83,7 +94,7 @@ export async function fetchBalance(apiKey) {
 
 export async function fetchPackages() {
   const res = await fetchWithRetry(`${DEFAULT_SITE_URL}/api/packages`, {
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', 'User-Agent': CLI_USER_AGENT },
   }, 1);
   if (!res.ok) throw new Error(await readErrorMessage(res));
   return await res.json();
@@ -99,6 +110,7 @@ export async function createTopupOrder(apiKey, { planKey = 'custom-topup', custo
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
+      'User-Agent': CLI_USER_AGENT,
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify(body),
@@ -112,6 +124,7 @@ export async function checkTopupOrderStatus(apiKey, orderId, orderToken) {
   const res = await fetch(`${DEFAULT_SITE_URL}/api/order/status?${qs}`, {
     headers: {
       Accept: 'application/json',
+      'User-Agent': CLI_USER_AGENT,
       Authorization: `Bearer ${apiKey}`,
     },
   });
@@ -153,6 +166,7 @@ export async function streamChat({
       headers: {
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
+        'User-Agent': CLI_USER_AGENT,
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({

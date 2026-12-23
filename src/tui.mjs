@@ -21,6 +21,7 @@ import {
   saveSession,
 } from './config.mjs';
 import {
+  CLI_VERSION,
   checkTopupOrderStatus,
   createTopupOrder,
   fetchBalance,
@@ -47,32 +48,32 @@ import {
 const SPINNER = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
 const SLASH_COMMANDS = [
-  { cmd: '/model', args: '[id]', desc: 'Pilih model AI (buka picker atau ganti langsung)' },
-  { cmd: '/models', args: '', desc: 'Buka picker model live dengan tarif Rupiah' },
-  { cmd: '/attach', args: '<path>', desc: 'Lampirkan gambar (.png/.jpg) atau file ke prompt' },
-  { cmd: '/paste', args: '', desc: 'Tempel gambar dari clipboard (atau tekan Ctrl+V)' },
-  { cmd: '/clear-attach', args: '', desc: 'Hapus semua lampiran gambar/file yang sedang antre' },
-  { cmd: '/mcp', args: '', desc: 'Kelola & lihat status MCP server beserta tool-nya' },
-  { cmd: '/skills', args: '', desc: 'Kelola skills (antislop, ponytail, debugging, dll)' },
-  { cmd: '/skill', args: '<nama>', desc: 'Aktifkan/pin skill tertentu di sesi ini' },
-  { cmd: '/plan', args: '', desc: 'Mode PLAN (read-only arsitek & analisa)' },
-  { cmd: '/build', args: '', desc: 'Mode BUILD (edit otomatis, konfirmasi command)' },
-  { cmd: '/auto', args: '', desc: 'Mode AUTO (eksekusi edit & command otomatis)' },
-  { cmd: '/budget', args: '<rp>', desc: 'Set batas anggaran sesi dalam Rupiah' },
-  { cmd: '/undo', args: '', desc: 'Batalkan perubahan file terakhir oleh agent' },
-  { cmd: '/compact', args: '[auto]', desc: 'Ringkas riwayat chat atau toggle auto-compact' },
-  { cmd: '/sessions', args: '', desc: 'Kelola sesi (workspace / semua project, rename, hapus)' },
-  { cmd: '/project', args: '[path]', desc: 'Pilih atau pindah folder project aktif (Ctrl+O)' },
-  { cmd: '/cd', args: '<path>', desc: 'Pindah workspace aktif ke folder tujuan' },
-  { cmd: '/files', args: '', desc: 'Cari & lampirkan @file atau @folder/ ke prompt (Ctrl+P)' },
-  { cmd: '/new', args: '', desc: 'Mulai sesi percakapan baru' },
-  { cmd: '/copy', args: '', desc: 'Salin jawaban terakhir ke clipboard' },
-  { cmd: '/balance', args: '', desc: 'Cek & refresh saldo Rupiah live' },
-  { cmd: '/topup', args: '[rp]', desc: 'Top-up saldo & generate QRIS langsung di terminal' },
-  { cmd: '/thinking', args: '', desc: 'Tampilkan / sembunyikan blok reasoning model' },
-  { cmd: '/mouse', args: '', desc: 'Toggle scroll mouse (nonaktifkan untuk seleksi teks biasa)' },
-  { cmd: '/help', args: '', desc: 'Tampilkan panduan tombol pintas & perintah' },
-  { cmd: '/exit', args: '', desc: 'Keluar dari NEXA Code & tampilkan ringkasan biaya' },
+  { cmd: '/model', args: '[id]', desc: 'Switch AI model (open picker or set directly)' },
+  { cmd: '/models', args: '', desc: 'Open live model picker with rates' },
+  { cmd: '/attach', args: '<path>', desc: 'Attach image (.png/.jpg) or file to prompt' },
+  { cmd: '/paste', args: '', desc: 'Paste image from clipboard (or press Alt+V)' },
+  { cmd: '/clear-attach', args: '', desc: 'Clear all queued image/file attachments' },
+  { cmd: '/mcp', args: '', desc: 'Inspect & manage MCP servers and tools' },
+  { cmd: '/skills', args: '', desc: 'Manage skills (antislop, ponytail, debugging, etc.)' },
+  { cmd: '/skill', args: '<name>', desc: 'Pin a specific skill for this session' },
+  { cmd: '/plan', args: '', desc: 'PLAN mode (read-only analysis & design)' },
+  { cmd: '/build', args: '', desc: 'BUILD mode (auto-edit, confirm shell commands)' },
+  { cmd: '/auto', args: '', desc: 'AUTO mode (auto-execute edits & commands)' },
+  { cmd: '/budget', args: '<rp>', desc: 'Set session spending cap in IDR' },
+  { cmd: '/undo', args: '', desc: 'Revert the last file edit made by the agent' },
+  { cmd: '/compact', args: '[auto]', desc: 'Compact chat history or toggle auto-compact' },
+  { cmd: '/sessions', args: '', desc: 'Manage sessions (workspace / all, rename, delete)' },
+  { cmd: '/project', args: '[path]', desc: 'Select or switch active project folder (Ctrl+O)' },
+  { cmd: '/cd', args: '<path>', desc: 'Change active workspace directory' },
+  { cmd: '/files', args: '', desc: 'Search & attach @file or @folder/ (Ctrl+P)' },
+  { cmd: '/new', args: '', desc: 'Start a new conversation session' },
+  { cmd: '/copy', args: '', desc: 'Copy the last response to clipboard' },
+  { cmd: '/balance', args: '', desc: 'Check & refresh live account balance' },
+  { cmd: '/topup', args: '[rp]', desc: 'Top up balance (QRIS / USDT)' },
+  { cmd: '/thinking', args: '', desc: 'Show / hide model reasoning blocks' },
+  { cmd: '/mouse', args: '', desc: 'Toggle mouse scroll (off for native text select)' },
+  { cmd: '/help', args: '', desc: 'Show keyboard shortcuts & slash commands' },
+  { cmd: '/exit', args: '', desc: 'Exit NEXA Code & print session cost summary' },
 ];
 
 const MODES = ['build', 'auto', 'plan'];
@@ -941,19 +942,19 @@ export async function launchCodeTui({
     const inner = boxW - 4;
     const modelInfo = priceMap.get(currentModel);
     const rateLabel = modelInfo
-      ? (modelInfo.isFree ? `${C.green}Gratis${C.reset}` : `${fmtRp(modelInfo.inIdr)} / ${fmtRp(modelInfo.outIdr)} per 1M`)
-      : `${C.subtle}memuat tarif...${C.reset}`;
+      ? (modelInfo.isFree ? `${C.green}Free${C.reset}` : `${fmtRp(modelInfo.inIdr)} / ${fmtRp(modelInfo.outIdr)} per 1M`)
+      : `${C.subtle}loading rates...${C.reset}`;
     const ctxLabel = modelInfo ? formatCtx(modelInfo.contextWindow) : '128k';
     const balLabel = balanceInfo
       ? `${C.green}${fmtRp(balanceInfo.balance_idr)}${C.reset}`
-      : (balanceFailed ? `${C.yellow}offline${C.reset}` : `${C.subtle}memuat...${C.reset}`);
+      : (balanceFailed ? `${C.yellow}offline${C.reset}` : `${C.subtle}loading...${C.reset}`);
     const gitLabel = wsContext.git
-      ? `${wsContext.git.branch}${wsContext.git.dirtyCount ? ` (${wsContext.git.dirtyCount} ubah)` : ''}`
-      : '-';
+      ? `${wsContext.git.branch}${wsContext.git.dirtyCount ? ` (${wsContext.git.dirtyCount} changed)` : ''}`
+      : null;
     const mb = modeBadge(mode);
 
     lines.push('');
-    lines.push(`  ${C.blueBright}${C.bold}◆ NEXA Code${C.reset} ${C.subtle}v2.0 · Terminal Coding Agent (IDR)${C.reset}`);
+    lines.push(`  ${C.blueBright}${C.bold}◆ NEXA Code${C.reset} ${C.subtle}v${CLI_VERSION} · nexagate.dev${C.reset}`);
     lines.push('');
 
     lines.push(`  ${C.border}╭${'─'.repeat(boxW - 2)}╮${C.reset}`);
@@ -965,27 +966,29 @@ export async function launchCodeTui({
     const mcpConnected = mcpList.filter((m) => m.status === 'connected');
     const mcpToolsCount = mcpConnected.reduce((a, b) => a + b.toolCount, 0);
     const mcpLabel = mcpList.length
-      ? `${C.green}${mcpConnected.length}/${mcpList.length} aktif${C.reset} ${C.subtle}(${mcpToolsCount} tools)${C.reset}`
-      : `${C.subtle}0 server${C.reset}`;
-    const skillsLabel = `${C.cyan}${pinnedSkills.length} aktif${C.reset} ${C.subtle}(${pinnedSkills.join(', ') || '-'} · ${skills.length} total)${C.reset}`;
+      ? `${C.green}${mcpConnected.length}/${mcpList.length} on${C.reset} ${C.subtle}(${mcpToolsCount} tools)${C.reset}`
+      : `${C.subtle}0 servers${C.reset}`;
+    const skillsLabel = pinnedSkills.length
+      ? `${C.cyan}${pinnedSkills.length}${C.reset} ${C.subtle}(${pinnedSkills.join(', ')}) · ${skills.length} total${C.reset}`
+      : `${C.subtle}0 pinned · ${skills.length} available${C.reset}`;
 
     row('Workspace', `${C.fg}${sliceAnsi(cwd, inner - 12)}${C.reset}`);
-    row('Git', `${C.cyan}${gitLabel}${C.reset}`);
+    if (gitLabel) row('Git', `${C.cyan}${gitLabel}${C.reset}`);
     row('Model', `${C.cyan}${C.bold}${currentModel}${C.reset} ${C.subtle}· ${ctxLabel} · ${rateLabel}${C.reset}`);
     row('Mode', `${mb.color}${C.bold}${mb.label}${C.reset} ${C.subtle}· Auto-compact ${autoCompact ? 'ON' : 'OFF'}${C.reset}`);
     row('Tools', `${C.subtle}MCP${C.reset} ${mcpLabel} ${C.subtle}· Skills${C.reset} ${skillsLabel}`);
-    row('Saldo', balLabel);
+    row('Balance', balLabel);
     if (sessionBudgetIdr) row('Budget', `${C.yellow}${fmtRp(sessionBudgetIdr)}${C.reset}`);
     lines.push(`  ${C.border}╰${'─'.repeat(boxW - 2)}╯${C.reset}`);
     lines.push('');
 
-    lines.push(`  ${C.cyan}Ctrl+K${C.reset} ${C.subtle}model (${catalogModels.length || '...'})  ·  ${C.cyan}Ctrl+O${C.reset} ${C.subtle}project  ·  ${C.cyan}Ctrl+P${C.reset} ${C.subtle}file  ·  ${C.cyan}Tab${C.reset} ${C.subtle}mode  ·  ${C.cyan}Alt+V${C.reset} ${C.subtle}screenshot${C.reset}`);
-    lines.push(`  ${C.cyan}/sessions${C.reset} ${C.subtle}riwayat  ·  ${C.cyan}/mcp${C.reset} ${C.subtle}MCP  ·  ${C.cyan}/skills${C.reset} ${C.subtle}skills  ·  ${C.cyan}/topup${C.reset} ${C.subtle}QRIS  ·  ${C.cyan}/help${C.reset}`);
+    lines.push(`  ${C.cyan}Ctrl+K${C.reset} ${C.subtle}model (${catalogModels.length || '...'})  ·  ${C.cyan}Ctrl+O${C.reset} ${C.subtle}project  ·  ${C.cyan}Ctrl+P${C.reset} ${C.subtle}file  ·  ${C.cyan}Alt+V${C.reset} ${C.subtle}image${C.reset}`);
+    lines.push(`  ${C.cyan}/sessions${C.reset} ${C.subtle}history  ·  ${C.cyan}/mcp${C.reset} ${C.subtle}servers  ·  ${C.cyan}/skills${C.reset} ${C.subtle}skills  ·  ${C.cyan}/topup${C.reset} ${C.subtle}QRIS / USDT${C.reset}`);
 
     const recent = listWorkspaceSessions(cwd, 3);
     if (recent.length > 0 && height > 22) {
       lines.push('');
-      lines.push(`  ${C.subtle}Sesi terakhir:${C.reset}`);
+      lines.push(`  ${C.subtle}Recent sessions:${C.reset}`);
       for (const s of recent) {
         lines.push(`  ${C.subtle}•${C.reset} ${C.fg}${sliceAnsi(s.title, 44)}${C.reset} ${C.subtle}· ${s.model} · ${fmtRp(s.spendIdr)}${C.reset}`);
       }
@@ -1130,7 +1133,7 @@ export async function launchCodeTui({
     if (inputText.length === 0) {
       const placeholder = transientHint
         ? `${C.yellow}${transientHint}${C.reset}`
-        : `${C.subtle}Tanya atau beri tugas... (Shift+Enter: baris baru · @file · Alt+V screenshot)${C.reset}`;
+        : `${C.subtle}Ask or assign a task... (@file · Alt+V image)${C.reset}`;
       wrappedRows.push(placeholder);
       cursorRow = 0;
       cursorCol = 0;
@@ -1550,10 +1553,10 @@ export async function launchCodeTui({
         }
       }
 
-      const title = ' Top-Up Saldo NEXA AI (QRIS Otomatis) ';
+      const title = ' Top-Up Balance (QRIS / USDT) ';
       boxRows.push(`${C.green}╭─${C.bold}${title}${C.reset}${C.green}${'─'.repeat(Math.max(2, boxW - strWidth(title) - 3))}╮${C.reset}`);
       if (modal.step === 'pick') {
-        const customRow = `${C.muted}Nominal bebas (Rp):${C.reset} ${C.white}${modal.query}${C.cyan}▌${C.reset}  ${C.subtle}(ketik angka min 1000 atau ↑↓ pilih nominal · Enter buat QRIS · Esc tutup)${C.reset}`;
+        const customRow = `${C.muted}Custom amount (IDR):${C.reset} ${C.white}${modal.query}${C.cyan}▌${C.reset}  ${C.subtle}(min 1000 · ↑↓ select · Enter QRIS · USDT on nexagate.dev · Esc close)${C.reset}`;
         boxRows.push(`${C.green}│${C.reset} ${padAnsi(customRow, inner)} ${C.green}│${C.reset}`);
         boxRows.push(`${C.green}├${'─'.repeat(boxW - 2)}┤${C.reset}`);
         const items = getFilteredModalItems();
@@ -1593,25 +1596,25 @@ export async function launchCodeTui({
       }
       boxRows.push(`${C.green}╰${'─'.repeat(boxW - 2)}╯${C.reset}`);
     } else if (modal.type === 'help') {
-      const title = ' Panduan NEXA Code TUI ';
+      const title = ` NEXA Code v${CLI_VERSION} Help `;
       boxRows.push(`${C.blueBright}╭─${C.bold}${title}${C.reset}${C.blueBright}${'─'.repeat(Math.max(2, boxW - strWidth(title) - 3))}╮${C.reset}`);
       const helpLines = [
-        `${C.bold}${C.cyan}Navigasi & Tombol Pintas:${C.reset}`,
-        `  ${C.white}Enter${C.reset}          Kirim prompt / konfirmasi pilihan`,
-        `  ${C.white}Shift+↵ / Ctrl+J${C.reset} Tambah baris baru (atau Alt+↵ / Ctrl+↵ / \\+↵)`,
-        `  ${C.white}Tab${C.reset}            Ganti mode: BUILD -> AUTO -> PLAN`,
-        `  ${C.white}Ctrl+K${C.reset}         Buka picker model live NEXA`,
-        `  ${C.white}Ctrl+O${C.reset}         Pilih atau pindah folder project (/project)`,
-        `  ${C.white}Ctrl+P${C.reset}         Cari & lampirkan @file / @folder/ (/files)`,
-        `  ${C.white}Alt+V / F3${C.reset}     Tempel gambar/screenshot dari clipboard`,
-        `  ${C.white}PgUp / PgDn${C.reset}    Scroll riwayat percakapan (atau wheel mouse)`,
-        `  ${C.white}Ctrl+T${C.reset}         Toggle tampilkan blok thinking/reasoning`,
-        `  ${C.white}Esc / Ctrl+C${C.reset}   Hentikan generasi / tutup modal / keluar (2x)`,
+        `${C.bold}${C.cyan}Navigation & Shortcuts:${C.reset}`,
+        `  ${C.white}Enter${C.reset}          Send prompt / confirm selection`,
+        `  ${C.white}Shift+↵ / Ctrl+J${C.reset} Insert newline (or Alt+↵ / Ctrl+↵ / \\+↵)`,
+        `  ${C.white}Tab${C.reset}            Cycle mode: BUILD -> AUTO -> PLAN`,
+        `  ${C.white}Ctrl+K${C.reset}         Open live model picker`,
+        `  ${C.white}Ctrl+O${C.reset}         Switch project folder (/project)`,
+        `  ${C.white}Ctrl+P${C.reset}         Search & attach @file / @folder/ (/files)`,
+        `  ${C.white}Alt+V / F3${C.reset}     Paste image/screenshot from clipboard`,
+        `  ${C.white}PgUp / PgDn${C.reset}    Scroll chat history (or mouse wheel)`,
+        `  ${C.white}Ctrl+T${C.reset}         Toggle thinking/reasoning blocks`,
+        `  ${C.white}Esc / Ctrl+C${C.reset}   Stop generation / close modal / exit (2x)`,
         '',
-        `${C.bold}${C.cyan}Perintah Slash:${C.reset}`,
+        `${C.bold}${C.cyan}Slash Commands:${C.reset}`,
         ...SLASH_COMMANDS.slice(0, 12).map((c) => `  ${C.cyan}${(c.cmd + (c.args ? ' ' + c.args : '')).padEnd(16)}${C.reset} ${C.muted}${c.desc}${C.reset}`),
         '',
-        `${C.subtle}Tekan Esc atau Enter untuk menutup panduan ini.${C.reset}`,
+        `${C.subtle}Press Esc or Enter to close help.${C.reset}`,
       ];
       for (const hl of helpLines) {
         boxRows.push(`${C.blueBright}│${C.reset} ${padAnsi(hl, inner)} ${C.blueBright}│${C.reset}`);
@@ -1637,8 +1640,8 @@ export async function launchCodeTui({
       : '';
     const leftHdr = `${C.bgBlue}${C.white}${C.bold} ◆ NEXA CODE ${C.reset} ${C.bold}${C.fg}${wsName}${C.reset}${gitStr}`;
     const balStr = balanceInfo
-      ? `Saldo ${C.green}${C.bold}${fmtRp(balanceInfo.balance_idr)}${C.reset}`
-      : (balanceFailed ? `${C.yellow}Saldo offline${C.reset}` : `${C.subtle}Saldo ...${C.reset}`);
+      ? `Balance ${C.green}${C.bold}${fmtRp(balanceInfo.balance_idr)}${C.reset}`
+      : (balanceFailed ? `${C.yellow}Balance offline${C.reset}` : `${C.subtle}Balance ...${C.reset}`);
     const rightHdr = `${C.cyan}${currentModel}${C.reset} ${C.subtle}│${C.reset} ${balStr} `;
     const gapHdr = Math.max(1, width - strWidth(leftHdr) - strWidth(rightHdr));
     const hdrRow1 = padAnsi(`${leftHdr}${' '.repeat(gapHdr)}${rightHdr}`, width);
@@ -1676,7 +1679,7 @@ export async function launchCodeTui({
         statusLeft +=
           `${C.subtle}Ctx ${formatCtx(ctxUsed)}/${formatCtx(ctxMax)} (${ctxPct}%)${C.reset} │ ` +
           `${C.muted}Last:${C.reset} ${C.fg}${fmtRp(lastPromptCostIdr, true)}${C.reset} │ ` +
-          `${C.muted}Sesi:${C.reset} ${C.green}${C.bold}${fmtRp(sessionSpendIdr)}${C.reset}${C.subtle}${budgetPart}${cachePart}${speedPart}${C.reset}`;
+          `${C.muted}Session:${C.reset} ${C.green}${C.bold}${fmtRp(sessionSpendIdr)}${C.reset}${C.subtle}${budgetPart}${cachePart}${speedPart}${C.reset}`;
       }
 
       const hints = `${C.subtle}Tab: mode · Ctrl+K: model · Ctrl+O: project · F1: help${C.reset} `;

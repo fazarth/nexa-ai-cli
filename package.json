@@ -1,6 +1,6 @@
 {
   "name": "nexa-ai-cli",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Official NEXA AI TUI Terminal Coding Agent & Multi-Tool Auto-Configurator (OpenCode-style TUI, MCP client, vision attachments, lazy tool loading, live cost tracking)",
   "type": "module",
   "bin": {
