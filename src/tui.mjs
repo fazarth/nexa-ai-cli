@@ -464,8 +464,8 @@ export async function launchCodeTui({
   let balanceFailed = false;
 
   const DEFAULT_FREE_MODELS = [
-    'nexa-free:smart',
     'nexa-free:fast',
+    'nexa-free:smart',
     'nexa-free-deepseek:mix',
     'nexa-free-glm:mix',
     'nexa-free-kimi:mix',
@@ -951,9 +951,11 @@ export async function launchCodeTui({
       ? (modelInfo.isFree ? `${C.green}free${C.reset}` : `${fmtRp(modelInfo.inIdr)} / ${fmtRp(modelInfo.outIdr)}`)
       : (catalogLoaded ? `${C.yellow}unlisted${C.reset}` : `${C.subtle}loading...${C.reset}`);
     const ctxLabel = modelInfo ? formatCtx(modelInfo.contextWindow) : '128k';
-    const balLabel = balanceInfo
-      ? `${C.green}${fmtRp(balanceInfo.balance_idr)}${C.reset}`
-      : (balanceFailed ? `${C.yellow}offline${C.reset}` : `${C.subtle}loading...${C.reset}`);
+    const balLabel = !apiKey
+      ? `${C.yellow}guest (nexa login)${C.reset}`
+      : balanceInfo
+        ? `${C.green}${fmtRp(balanceInfo.balance_idr)}${C.reset}`
+        : (balanceFailed ? `${C.yellow}offline${C.reset}` : `${C.subtle}loading...${C.reset}`);
     const gitPart = wsContext.git
       ? ` ${C.subtle}(${wsContext.git.branch}${wsContext.git.dirtyCount ? '*' : ''})${C.reset}`
       : '';
@@ -1647,9 +1649,11 @@ export async function launchCodeTui({
       ? ` ${C.subtle}(${C.cyan}${wsContext.git.branch}${wsContext.git.dirtyCount ? `${C.yellow}*` : ''}${C.subtle})${C.reset}`
       : '';
     const leftHdr = `${C.bgBlue}${C.white}${C.bold} ◆ NEXA CODE ${C.reset} ${C.bold}${C.fg}${wsName}${C.reset}${gitStr}`;
-    const balStr = balanceInfo
-      ? `Balance ${C.green}${C.bold}${fmtRp(balanceInfo.balance_idr)}${C.reset}`
-      : (balanceFailed ? `${C.yellow}Balance offline${C.reset}` : `${C.subtle}Balance ...${C.reset}`);
+    const balStr = !apiKey
+      ? `${C.yellow}Guest · nexa login${C.reset}`
+      : balanceInfo
+        ? `Balance ${C.green}${C.bold}${fmtRp(balanceInfo.balance_idr)}${C.reset}`
+        : (balanceFailed ? `${C.yellow}Balance offline${C.reset}` : `${C.subtle}Balance ...${C.reset}`);
     const rightHdr = `${C.cyan}${currentModel}${C.reset} ${C.subtle}│${C.reset} ${balStr} `;
     const gapHdr = Math.max(1, width - strWidth(leftHdr) - strWidth(rightHdr));
     const hdrRow1 = padAnsi(`${leftHdr}${' '.repeat(gapHdr)}${rightHdr}`, width);
@@ -1787,6 +1791,11 @@ export async function launchCodeTui({
   }
 
   async function refreshBalance() {
+    if (!apiKey) {
+      balanceInfo = null;
+      balanceFailed = false;
+      return;
+    }
     try {
       balanceInfo = await fetchBalance(apiKey);
       balanceFailed = false;

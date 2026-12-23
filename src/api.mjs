@@ -159,16 +159,18 @@ export async function streamChat({
   onReasoning,
   onToolDelta,
 }) {
+  const headers = {
+    'Content-Type': 'application/json',
+    Accept: 'text/event-stream',
+    'User-Agent': CLI_USER_AGENT,
+  };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
   const res = await fetchWithRetry(
     `${DEFAULT_API_BASE}/chat/completions`,
     {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-        'User-Agent': CLI_USER_AGENT,
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers,
       body: JSON.stringify({
         model,
         messages,

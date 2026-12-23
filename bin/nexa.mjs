@@ -450,10 +450,7 @@ function getAllFlagValues(args, names) {
 
 async function cmdCode(args) {
   const apiKey = getApiKey();
-  if (!apiKey) {
-    console.log(`${C.yellow}! Belum ada API Key.${C.reset} Jalankan ${C.bold}nexa login${C.reset} atau ${C.bold}nexa login --key sk-nxw-syn-...${C.reset} terlebih dulu.`);
-    return;
-  }
+  const isGuest = !apiKey;
 
   const cfg = loadConfig();
   const valueFlags = ['--model', '-m', '--budget', '-b', '--mode', '--session', '--cwd', '--dir', '-C', '--prompt', '-p', '--image', '-i', '--attach', '-a'];
@@ -462,11 +459,15 @@ async function cmdCode(args) {
   const cwdArg = getFlagValue(args, ['--cwd', '--dir', '-C']);
   let targetCwd = cwdArg ? path.resolve(cwdArg) : process.cwd();
   if (!fs.existsSync(targetCwd) || !fs.statSync(targetCwd).isDirectory()) {
-    throw new Error(`Folder workspace tidak ditemukan: ${targetCwd}`);
+    throw new Error(`Workspace folder not found: ${targetCwd}`);
   }
 
   const flagModel = getFlagValue(args, ['--model', '-m']);
-  const initialModel = flagModel || positional[0] || cfg.defaultModel || 'claude-sonnet-4.6';
+  const requestedModel = flagModel || positional[0] || cfg.defaultModel || 'nexa-free:fast';
+  const initialModel = isGuest ? 'nexa-free:fast' : requestedModel;
+  if (isGuest && (flagModel || positional[0]) && requestedModel !== 'nexa-free:fast') {
+    console.log(`${C.yellow}! Guest mode only supports nexa-free:fast (5 RPM / 50 req/day). Run \`nexa login\` to unlock all models.${C.reset}`);
+  }
 
   const budgetRaw = getFlagValue(args, ['--budget', '-b']);
   const initialBudgetIdr = budgetRaw && Number.isFinite(Number(budgetRaw)) && Number(budgetRaw) > 0
